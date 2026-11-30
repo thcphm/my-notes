@@ -1,0 +1,17 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Du lieu ca nhan va file sinh tu dong
+du-lieu/
+du-lieu-goc/
+dev-dist/
+*.apk
+*.bak
+*.tmp
+

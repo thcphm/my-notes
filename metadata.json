@@ -1,0 +1,6 @@
+{
+  "name": "MY NOTES - Ghi chú cá nhân",
+  "description": "Ứng dụng web quản lý ghi chú cá nhân cho sinh viên: ghi chú học tập theo môn và ghi chú ngoài học tập, môn học và nhóm do người dùng tự thêm, sửa, xóa, tích hợp trợ lý Gemini AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
