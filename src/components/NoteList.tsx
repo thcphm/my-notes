@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Plus, Search, Sparkles, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Columns3, LayoutGrid, Plus, Search, Sparkles, X } from 'lucide-react';
 import {
   CategoryFilter,
   Note,
@@ -18,6 +18,7 @@ import { Briefing } from './Briefing';
 import { formatDateToDisplay } from '../utils/storage';
 import { InsightsBanner } from './InsightsBanner';
 import { NoteCard } from './NoteCard';
+import { NoteBoard } from './NoteBoard';
 import { VoiceNote } from './VoiceNote';
 import { DraftNote } from './ChatAssistant';
 
@@ -31,11 +32,22 @@ export interface AiSearchState {
 /**
  * Thành phần NoteList (Màn hình 01): Hiển thị tiêu đề chính, thanh tìm kiếm tức thì,
  * nút thêm ghi chú mới, điều khiển sắp xếp, lưới thẻ ghi chú (3 cột trên desktop,
- * 1 cột khi < 900px) và khối thống kê theo từng môn học ở cuối trang.
+ * 1 cột khi < 900px) hoặc bảng ba cột theo tiến độ (NoteBoard), và khối thống kê theo từng môn học ở cuối trang.
  */
 
 /** Số ghi chú hiện trên mỗi trang của danh sách (lưới 3 cột x 3 hàng). */
 const PAGE_SIZE = 9;
+
+/** Cách xem kho ghi chú: lưới thẻ có phân trang, hoặc bảng ba cột theo tiến độ. Nhớ lựa chọn trong trình duyệt. */
+type ViewMode = 'list' | 'board';
+const VIEW_KEY = 'my_notes_view_v1';
+function loadView(): ViewMode {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'board' ? 'board' : 'list';
+  } catch {
+    return 'list';
+  }
+}
 
 interface NoteListProps {
   notes: Note[];
@@ -47,6 +59,7 @@ interface NoteListProps {
   onSearchChange: (value: string) => void;
   onSortChange: (order: SortOrder) => void;
   onAddNew: () => void;
+  onAddWithProgress: (progress: Progress) => void;
   onEditNote: (note: Note) => void;
   onDeleteNote: (note: Note) => void;
   onViewDetail: (note: Note) => void;
@@ -76,6 +89,7 @@ export const NoteList: React.FC<NoteListProps> = ({
   onSearchChange,
   onSortChange,
   onAddNew,
+  onAddWithProgress,
   onEditNote,
   onDeleteNote,
   onViewDetail,
@@ -96,6 +110,15 @@ export const NoteList: React.FC<NoteListProps> = ({
 }) => {
   // Phân trang: mỗi trang 9 ghi chú; đổi bộ lọc, tìm kiếm hay sắp xếp thì về trang 1
   const [page, setPage] = useState(1);
+  const [view, setViewState] = useState<ViewMode>(loadView);
+  const setView = (next: ViewMode) => {
+    setViewState(next);
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      // Bỏ qua lỗi localStorage
+    }
+  };
   const listTopRef = useRef<HTMLDivElement>(null);
   const totalPages = Math.max(1, Math.ceil(notes.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -300,7 +323,26 @@ export const NoteList: React.FC<NoteListProps> = ({
           {getSectionLabel()}
         </h2>
 
-        <div className="flex items-center gap-3 text-[13px] text-slate-600">
+        <div className="flex flex-wrap items-center gap-3 text-[13px] text-slate-600">
+          <div role="group" aria-label="Cách xem ghi chú" className="inline-flex p-0.5 rounded-[10px] bg-slate-100 border border-slate-200/90">
+            {([
+              ['list', 'Danh sách', LayoutGrid],
+              ['board', 'Bảng', Columns3],
+            ] as const).map(([mode, label, Icon]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={view === mode}
+                onClick={() => setView(mode)}
+                className={`inline-flex items-center gap-1.5 h-[30px] px-2.5 rounded-[8px] text-[12.5px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6FE0] ${
+                  view === mode ? 'bg-white text-[#111827] shadow-sm' : 'text-slate-600 hover:text-[#111827]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
           <div className="relative inline-flex items-center">
             <label htmlFor="note-sort-select" className="sr-only">
               Sắp xếp ghi chú
@@ -322,7 +364,7 @@ export const NoteList: React.FC<NoteListProps> = ({
 
           <span className="font-semibold text-slate-700 tabular-nums">
             {formattedCount} ghi chú
-            {totalPages > 1 && ` · trang ${currentPage}/${totalPages}`}
+            {view === 'list' && totalPages > 1 && ` · trang ${currentPage}/${totalPages}`}
           </span>
         </div>
       </div>
@@ -343,6 +385,8 @@ export const NoteList: React.FC<NoteListProps> = ({
             </button>
           )}
         </div>
+      ) : view === 'board' ? (
+        <NoteBoard notes={notes} onViewDetail={onViewDetail} onChangeProgress={onChangeProgress} onAddWithProgress={onAddWithProgress} />
       ) : (
         <div className="grid grid-cols-1 min-[900px]:grid-cols-3 gap-5">
           {pageNotes.map((note) => (
@@ -370,7 +414,7 @@ export const NoteList: React.FC<NoteListProps> = ({
       )}
 
       {/* Chuyển trang: Trang trước, trang đang mở (3/4), Trang sau */}
-      {totalPages > 1 && (
+      {view === 'list' && totalPages > 1 && (
         <nav aria-label="Chuyển trang danh sách ghi chú" className="flex flex-wrap items-center justify-center gap-2 -mt-1">
           <button
             type="button"

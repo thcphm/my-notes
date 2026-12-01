@@ -72,6 +72,7 @@ export default function App() {
   const [screen, setScreen] = useState<ScreenMode>('list');
   const [editingNote, setEditingNote] = useState<Note | null>(null);
   const [presetDate, setPresetDate] = useState<string | null>(null);
+  const [presetProgress, setPresetProgress] = useState<Progress | null>(null);
   const [returnScreen, setReturnScreen] = useState<ScreenMode>('list');
   const [detailNote, setDetailNote] = useState<Note | null>(null);
   const [deletingNote, setDeletingNote] = useState<Note | null>(null);
@@ -370,6 +371,16 @@ export default function App() {
   const handleOpenCreateForm = () => {
     setEditingNote(null);
     setPresetDate(null);
+    setPresetProgress(null);
+    setReturnScreen('list');
+    setScreen('form');
+  };
+
+  // Thêm ghi chú từ một cột của chế độ Bảng: điền sẵn tiến độ của cột đó
+  const handleAddWithProgress = (progress: Progress) => {
+    setEditingNote(null);
+    setPresetDate(null);
+    setPresetProgress(progress);
     setReturnScreen('list');
     setScreen('form');
   };
@@ -378,6 +389,7 @@ export default function App() {
   const handleAddOnDate = (isoDate: string) => {
     setEditingNote(null);
     setPresetDate(isoDate);
+    setPresetProgress(null);
     setReturnScreen('planner');
     setScreen('form');
   };
@@ -587,6 +599,7 @@ export default function App() {
               }}
               onSortChange={setSortOrder}
               onAddNew={handleOpenCreateForm}
+              onAddWithProgress={handleAddWithProgress}
               onEditNote={handleOpenEditForm}
               onDeleteNote={(note) => setDeletingNote(note)}
               onViewDetail={(note) => setDetailNote(note)}
@@ -652,6 +665,7 @@ export default function App() {
               key={editingNote?.id ?? 'new-note'}
               editingNote={editingNote}
               initialDate={presetDate}
+              initialProgress={presetProgress}
               allTags={tagStats.map((t) => t.tag)}
               onSave={handleSaveNote}
               onCancel={() => {

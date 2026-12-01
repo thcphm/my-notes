@@ -36,6 +36,7 @@ export interface NoteFormValues {
 interface NoteFormProps {
   editingNote: Note | null;
   initialDate?: string | null;
+  initialProgress?: Progress | null;
   allTags: string[];
   onSave: (values: Omit<Note, 'id' | 'luuTru'>) => void;
   onCancel: () => void;
@@ -50,6 +51,7 @@ interface ValidationErrors {
 export const NoteForm: React.FC<NoteFormProps> = ({
   editingNote,
   initialDate,
+  initialProgress,
   allTags,
   onSave,
   onCancel,
@@ -72,7 +74,7 @@ export const NoteForm: React.FC<NoteFormProps> = ({
   );
   const [hanNgay, setHanNgay] = useState<string>(editingNote?.hanNop?.slice(0, 10) ?? '');
   const [hanGio, setHanGio] = useState<string>(editingNote?.hanNop?.slice(11, 16) ?? '');
-  const [tienDo, setTienDo] = useState<Progress>(editingNote ? getProgress(editingNote) : 'chua');
+  const [tienDo, setTienDo] = useState<Progress>(editingNote ? getProgress(editingNote) : initialProgress ?? 'chua');
   const [tags, setTags] = useState<string[]>(editingNote?.tags ?? []);
   const [tagInput, setTagInput] = useState('');
   const [isTagAiLoading, setIsTagAiLoading] = useState(false);
