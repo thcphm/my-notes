@@ -27,18 +27,19 @@ timeout /t 2 /nobreak > nul
 goto wait_ready
 :ready
 
-rem Uu tien Chrome: ghi chu duoc luu trong Chrome
+rem Uu tien Edge: Edge co san giong doc tieng Viet tu nhien (HoaiMy, NamMinh) cho nut Doc to.
+rem Ghi chu luu o may chu (du-lieu), mo bang trinh duyet nao cung thay cung du lieu.
+reg query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe" > nul 2>&1
+if %errorlevel%==0 (
+  start "" msedge --app=http://localhost:3000
+  exit /b
+)
+
 set "HAS_CHROME="
 reg query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe" > nul 2>&1 && set "HAS_CHROME=1"
 reg query "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe" > nul 2>&1 && set "HAS_CHROME=1"
 if defined HAS_CHROME (
   start "" chrome --app=http://localhost:3000
-  exit /b
-)
-
-reg query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe" > nul 2>&1
-if %errorlevel%==0 (
-  start "" msedge --app=http://localhost:3000
   exit /b
 )
 
