@@ -11,6 +11,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { Planner } from './components/Planner';
 import { Sidebar } from './components/Sidebar';
 import { DeviceSync } from './components/DeviceSync';
+import { MindMap } from './components/MindMap';
 import { BottomNav } from './components/BottomNav';
 import { TopBar } from './components/TopBar';
 import {
@@ -687,6 +688,8 @@ export default function App() {
         onDelete={(note) => setDeletingNote(note)}
         onToggleArchive={handleToggleArchive}
       />
+
+      <MindMap notes={notes} onOpenNote={(note) => setDetailNote(note)} />
 
       <ConfirmDialog
         note={deletingNote}

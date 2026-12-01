@@ -16,7 +16,9 @@ import {
   Tags,
   Trash2,
   X,
+  Network,
 } from 'lucide-react';
+import { openMindMap } from './MindMap';
 import {
   Note,
   PRIORITY_LABEL,
@@ -276,6 +278,14 @@ export const NoteDetailModal: React.FC<NoteDetailModalProps> = ({
                   <span>{b.label}</span>
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => openMindMap({ topic: note.tieuDe || 'Ghi chú này', ids: [note.id] })}
+                className="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-[9px] text-[12.5px] font-semibold text-[#2B5BC7] hover:bg-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6FE0]"
+              >
+                <Network className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Sơ đồ tư duy</span>
+              </button>
               <button
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent('copilot:ask', { detail: {} }))}

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Columns3, LayoutGrid, Plus, Search, Sparkles, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Columns3, LayoutGrid, Network, Plus, Search, Sparkles, X } from 'lucide-react';
 import {
   CategoryFilter,
   Note,
@@ -19,6 +19,7 @@ import { formatDateToDisplay } from '../utils/storage';
 import { InsightsBanner } from './InsightsBanner';
 import { NoteCard } from './NoteCard';
 import { NoteBoard } from './NoteBoard';
+import { openMindMap } from './MindMap';
 import { VoiceNote } from './VoiceNote';
 import { DraftNote } from './ChatAssistant';
 
@@ -324,6 +325,17 @@ export const NoteList: React.FC<NoteListProps> = ({
         </h2>
 
         <div className="flex flex-wrap items-center gap-3 text-[13px] text-slate-600">
+          {notes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => openMindMap({ topic: getSectionLabel(), ids: notes.map((n) => n.id) })}
+              title="AI chia ý trong các ghi chú đang hiện thành sơ đồ tư duy"
+              className="inline-flex items-center gap-1.5 h-[34px] px-2.5 rounded-[10px] border border-slate-200/90 bg-white hover:bg-slate-50 text-[12.5px] font-semibold text-[#2B5BC7] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6FE0]"
+            >
+              <Network className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Sơ đồ tư duy</span>
+            </button>
+          )}
           <div role="group" aria-label="Cách xem ghi chú" className="inline-flex p-0.5 rounded-[10px] bg-slate-100 border border-slate-200/90">
             {([
               ['list', 'Danh sách', LayoutGrid],

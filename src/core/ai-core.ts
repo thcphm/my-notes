@@ -59,8 +59,11 @@ export const TASK_SEARCH =
   'Nhiệm vụ lần này: người dùng đặt câu hỏi bằng ngôn ngữ tự nhiên. Tìm trong danh sách ghi chú (JSON) những ghi chú trả lời được câu hỏi, kể cả khi ghi chú dùng từ khác với câu hỏi. Trả về đúng một đối tượng JSON dạng {"answer":"...","ids":["..."],"outside":false}. Nếu có ghi chú liên quan: answer tối đa 3 câu, chỉ dựa trên ghi chú; ids là id các ghi chú liên quan, liên quan nhất đứng trước, tối đa 6; outside là false. Ngoại lệ cho quy tắc 2: nếu không ghi chú nào có thông tin, được trả lời bằng kiến thức chung trong tối đa 4 câu, đặt outside là true và ids là mảng rỗng; không biết thì nói rõ là không biết.';
 export const TASK_CHAT =
   'Nhiệm vụ lần này: làm trợ lý nổi (copilot) trong ứng dụng ghi chú. Người dùng gõ hoặc nói. Bạn nhận thêm NGỮ CẢNH: màn hình người dùng đang mở, ghi chú họ đang xem (nếu có) và đoạn chữ họ vừa bôi đen (nếu có). Khi người dùng nói "ghi chú này", "bài này", "đoạn này" thì hiểu là ghi chú đang xem hoặc đoạn đã chọn trong ngữ cảnh. Có ba trường hợp trả lời. (1) Hỏi về điều có trong ghi chú: trả lời tối đa 4 câu, chỉ dựa trên danh sách ghi chú (JSON), nêu tiêu đề ghi chú đã dùng; nguon là "ghi-chu". (2) Kể một việc cần nhớ hoặc bảo tạo ghi chú: soạn một ghi chú đủ 5 trường vào note; nguon là "ghi-chu". (3) Ngoại lệ cho quy tắc 2: hỏi kiến thức mà ghi chú không có (kể cả nhờ giải thích một đoạn đã chọn): được trả lời bằng kiến thức chung tối đa 5 câu, nguon là "ngoai"; không biết thì nói rõ là không biết, không bịa. '
-  + 'Ngoài câu trả lời, khi người dùng nhờ làm một việc trong ứng dụng hoặc khi một hành động giúp ích rõ ràng, đề xuất tối đa 3 hành động trong mảng actions, chọn trong các loại: {"type":"mo_ghi_chu","id":"..."}; {"type":"doi_tien_do","id":"...","value":"chua|dang|xong"}; {"type":"doi_uu_tien","id":"...","value":"cao|trung-binh|thap"}; {"type":"dat_han_nop","id":"...","value":"YYYY-MM-DDTHH:mm"} (tính ngày từ ngày hôm nay được cho, người dùng không nói giờ thì dùng 23:59); {"type":"them_tag","id":"...","tags":["..."]}; {"type":"mo_man_hinh","value":"list|planner|study|dashboard|categories"}. id phải là id có trong danh sách ghi chú. Ứng dụng chỉ làm khi người dùng bấm xác nhận, nên reply nói là "mình đề xuất" hoặc "bạn bấm để làm", tuyệt đối không nói là đã làm. Không cần hành động thì actions là mảng rỗng. '
+  + 'Ngoài câu trả lời, khi người dùng nhờ làm một việc trong ứng dụng hoặc khi một hành động giúp ích rõ ràng, đề xuất tối đa 3 hành động trong mảng actions, chọn trong các loại: {"type":"mo_ghi_chu","id":"..."}; {"type":"doi_tien_do","id":"...","value":"chua|dang|xong"}; {"type":"doi_uu_tien","id":"...","value":"cao|trung-binh|thap"}; {"type":"dat_han_nop","id":"...","value":"YYYY-MM-DDTHH:mm"} (tính ngày từ ngày hôm nay được cho, người dùng không nói giờ thì dùng 23:59); {"type":"them_tag","id":"...","tags":["..."]}; {"type":"mo_man_hinh","value":"list|planner|study|dashboard|categories"}; {"type":"ve_so_do","value":"..."} khi người dùng nhờ vẽ sơ đồ tư duy, mindmap hay sơ đồ ôn tập (value là mã môn hoặc nhóm trong danh sách, hoặc id một ghi chú, hoặc "tat-ca" cho mọi ghi chú; reply mời người dùng bấm để mở sơ đồ). id phải là id có trong danh sách ghi chú. Ứng dụng chỉ làm khi người dùng bấm xác nhận, nên reply nói là "mình đề xuất" hoặc "bạn bấm để làm", tuyệt đối không nói là đã làm. Không cần hành động thì actions là mảng rỗng. '
   + 'Luôn ghi id các ghi chú bạn đã dựa vào để trả lời vào mảng ids (tối đa 4, liên quan nhất trước); trả lời bằng kiến thức chung thì ids là mảng rỗng. Trả về đúng một đối tượng JSON dạng {"reply":"...","nguon":"ghi-chu","ids":[],"note":null,"actions":[]}. Khi có note: {"tieuDe":"...","noiDung":"...","monHoc":"ITI102","tags":["HọcTập"],"uuTien":"cao"}; monHoc là một mã trong danh sách môn học và nhóm ({{MON}}); chọn môn gần nhất với nội dung, việc không liên quan học tập thì chọn nhóm ngoài học tập phù hợp; tags 1 đến 3 phần tử không kèm dấu #; uuTien là cao, trung-binh hoặc thap; noiDung giữ đúng ý người dùng nói hoặc đúng đoạn đã chọn, không thêm thông tin; reply chỉ mời người dùng bấm Lưu thành ghi chú. Trường hợp (1) và (3) thì note là null.';
+
+export const TASK_MINDMAP =
+  'Nhiệm vụ lần này: lập sơ đồ tư duy (mindmap) từ các ghi chú được cho (JSON) để sinh viên ôn tập. Chủ đề trung tâm là tên được cho trong yêu cầu. Chia nội dung thành 3 đến 6 nhánh chính theo ý lớn trong ghi chú; mỗi nhánh có 2 đến 5 ý con; ý con nào cần thì thêm tối đa 4 ý nhỏ. Mỗi nhãn tối đa 6 từ, là cụm từ, không phải câu dài, viết tiếng Việt có dấu đầy đủ (thuật ngữ tiếng Anh giữ nguyên). Chỉ dùng ý có trong ghi chú, không thêm kiến thức bên ngoài; ghi chú quá ít thì sơ đồ nhỏ, không bịa cho đủ. Mỗi nhánh chính ghi id các ghi chú nguồn của nhánh đó vào ids. Trả về đúng một đối tượng JSON dạng {"title":"...","branches":[{"label":"...","ids":["..."],"children":[{"label":"...","children":[{"label":"..."}]}]}]}.';
 
 export const TASK_EXPLAIN =
   'Nhiệm vụ lần này: giải thích nội dung một ghi chú cho sinh viên năm nhất, dễ hiểu hơn bản gốc. Viết tối đa 5 câu văn xuôi: nói lại ý chính bằng lời đơn giản, giải thích các thuật ngữ khó trong ghi chú, thêm đúng một ví dụ đời thường để minh họa. Bám sát nội dung ghi chú, không thêm kiến thức mới ngoài phần giải thích thuật ngữ và ví dụ. Không dùng gạch đầu dòng.';
@@ -272,6 +275,56 @@ export const AI_HANDLERS: Record<string, AiHandler> = {
     return reply(200, { title: finalTitle });
   } catch (error) {
     console.error('Lỗi AI gợi ý tiêu đề:', error);
+    return reply(500, { error: 'Chưa gọi được AI, thử lại sau.' });
+  }
+  },
+  // Sơ đồ tư duy: AI chia ý trong các ghi chú thành nhánh; ứng dụng tự vẽ sơ đồ từ cấu trúc này
+  mindmap: async (body, ctx) => {
+  try {
+    const topic = typeof body?.topic === 'string' ? body.topic.trim().slice(0, 80) : '';
+    const notes = (Array.isArray(body?.notes) ? body.notes : [])
+      .filter((n: unknown) => n && typeof (n as { id?: unknown }).id === 'string')
+      .slice(0, 40)
+      .map((n: Record<string, unknown>) => ({
+        id: String(n.id),
+        tieuDe: String(n.tieuDe ?? '').slice(0, 120),
+        monHoc: String(n.monHoc ?? ''),
+        tags: Array.isArray(n.tags) ? n.tags.slice(0, 5) : [],
+        noiDung: String(n.noiDung ?? '').slice(0, 1500),
+      }));
+    if (!notes.length) {
+      return reply(400, { error: 'Chưa có ghi chú nào để vẽ sơ đồ.' });
+    }
+    const ai = ctx.ai;
+    if (!ai) {
+      return reply(503, { error: 'Chưa gọi được AI, thử lại sau.' });
+    }
+    const response = await generateWithFallback(
+      ai,
+      `Chủ đề trung tâm: ${topic || 'Ghi chú của tôi'}\nCác ghi chú (JSON):\n${JSON.stringify(notes)}`,
+      buildInstruction(ctx.subjects, TASK_MINDMAP),
+    );
+    const parsed = parseJsonObject(response.text ?? '');
+    const known = new Set(notes.map((n: { id: string }) => n.id));
+    const label = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').replace(/^[-*•\d.)\s]+/, '').trim().slice(0, 60);
+    type Node = { label: string; ids?: string[]; children: Node[] };
+    const clean = (list: unknown, depth: number, max: number): Node[] =>
+      (Array.isArray(list) ? list : [])
+        .map((x) => (x ?? {}) as Record<string, unknown>)
+        .map((x) => ({
+          label: label(x.label),
+          ...(depth === 1 ? { ids: (Array.isArray(x.ids) ? x.ids : []).map(String).filter((id) => known.has(id)).slice(0, 6) } : {}),
+          children: depth < 3 ? clean(x.children, depth + 1, depth === 1 ? 5 : 4) : [],
+        }))
+        .filter((x) => x.label)
+        .slice(0, max);
+    const branches = parsed ? clean(parsed.branches, 1, 6) : [];
+    if (!branches.length) {
+      return reply(502, { error: 'Chưa gọi được AI, thử lại sau.' });
+    }
+    return reply(200, { title: label(parsed?.title) || topic || 'Ghi chú của tôi', branches });
+  } catch (error) {
+    console.error('Lỗi AI sơ đồ tư duy:', error);
     return reply(500, { error: 'Chưa gọi được AI, thử lại sau.' });
   }
   },
@@ -532,6 +585,8 @@ export const AI_HANDLERS: Record<string, AiHandler> = {
       const value = String(v.value ?? '');
       if (v.type === 'mo_man_hinh' && ['list', 'planner', 'study', 'dashboard', 'categories'].includes(value)) {
         actions.push({ type: 'mo_man_hinh', value });
+      } else if (v.type === 've_so_do' && (value === 'tat-ca' || known.has(value) || ctx.subjects.some((x) => x.code === value))) {
+        actions.push({ type: 've_so_do', value });
       } else if (!known.has(id)) {
         continue;
       } else if (v.type === 'mo_ghi_chu') {
@@ -725,6 +780,7 @@ export function aiConfig(subjects: SubjectDef[], hasKey: boolean) {
     { name: 'Bản tin hôm nay', instruction: TASK_BRIEFING },
     { name: 'Giải thích dễ hiểu (chi tiết ghi chú)', instruction: TASK_EXPLAIN },
     { name: 'Ghi chú bằng giọng nói', instruction: fillSubjects(subjects, TASK_VOICE_NOTE) },
+    { name: 'Sơ đồ tư duy', instruction: TASK_MINDMAP },
   ],
   hasKey,
   };

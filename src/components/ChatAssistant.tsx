@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Maximize2, MessageCircle, Mic, MicOff, Minimize2, Plus, Send, Volume2, X } from 'lucide-react';
 import { NO_VOICE_MESSAGE, currentVoice, saveRate, saveVoiceUri, savedRate, speakVi, ttsSupported, vietnameseVoices, voiceLabel } from '../utils/tts';
+import { openMindMap } from './MindMap';
 import {
   Note,
   PRIORITY_LABEL,
@@ -52,7 +53,8 @@ export type CopilotAction =
   | { type: 'doi_uu_tien'; id: string; value: Priority }
   | { type: 'dat_han_nop'; id: string; value: string }
   | { type: 'them_tag'; id: string; tags: string[] }
-  | { type: 'mo_man_hinh'; value: CopilotScreen };
+  | { type: 'mo_man_hinh'; value: CopilotScreen }
+  | { type: 've_so_do'; value: string };
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -324,7 +326,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({ notes, context, on
         return;
       }
       const actions = (Array.isArray(data.actions) ? data.actions : []).filter(
-        (a: CopilotAction) => a.type === 'mo_man_hinh' || byId.has((a as { id: string }).id)
+        (a: CopilotAction) => a.type === 'mo_man_hinh' || a.type === 've_so_do' || byId.has((a as { id: string }).id)
       ) as CopilotAction[];
       setMessages((prev) => [
         ...prev,
@@ -404,6 +406,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({ notes, context, on
   /** Mô tả một đề xuất hành động bằng lời, để người dùng đọc trước khi bấm. */
   const describe = (a: CopilotAction): string => {
     if (a.type === 'mo_man_hinh') return `Mở màn hình ${SCREEN_NAME[a.value]}`;
+    if (a.type === 've_so_do') return `Vẽ sơ đồ tư duy: ${mindMapScope(a.value).topic}`;
     const title = byId.get(a.id)?.tieuDe || 'Ghi chú không tiêu đề';
     switch (a.type) {
       case 'mo_ghi_chu':
@@ -423,9 +426,20 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({ notes, context, on
     }
   };
 
+  /** Phạm vi sơ đồ tư duy từ đề xuất của AI: cả kho, một môn/nhóm, hoặc một ghi chú. */
+  function mindMapScope(value: string): { topic: string; ids: string[] } {
+    const active = notes.filter((n) => !n.luuTru);
+    if (value === 'tat-ca') return { topic: 'Toàn bộ ghi chú', ids: active.map((n) => n.id) };
+    const one = byId.get(value);
+    if (one) return { topic: one.tieuDe || 'Ghi chú này', ids: [one.id] };
+    return { topic: subjectOf(value).name, ids: active.filter((n) => n.monHoc === value).map((n) => n.id) };
+  }
+
   const runAction = (messageIndex: number, actionIndex: number, a: CopilotAction) => {
     if (a.type === 'mo_man_hinh') {
       onGoScreen(a.value);
+    } else if (a.type === 've_so_do') {
+      openMindMap(mindMapScope(a.value));
     } else {
       const target = byId.get(a.id);
       if (!target) return;
@@ -619,7 +633,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({ notes, context, on
                           onClick={() => runAction(index, ai, a)}
                           className="shrink-0 h-[30px] px-3 rounded-[8px] bg-[#3B6FE0] hover:bg-[#2F5EC9] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[12px] font-semibold cursor-pointer disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#3B6FE0]"
                         >
-                          {done ? 'Đã làm' : a.type === 'mo_ghi_chu' || a.type === 'mo_man_hinh' ? 'Mở' : 'Làm'}
+                          {done ? 'Đã làm' : a.type === 'mo_ghi_chu' || a.type === 'mo_man_hinh' || a.type === 've_so_do' ? 'Mở' : 'Làm'}
                         </button>
                       </div>
                     );
