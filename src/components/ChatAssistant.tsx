@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Maximize2, MessageCircle, Mic, MicOff, Minimize2, Plus, Send, Volume2, X } from 'lucide-react';
+import { NO_VOICE_MESSAGE, currentVoice, saveRate, saveVoiceUri, savedRate, speakVi, ttsSupported, vietnameseVoices, voiceLabel } from '../utils/tts';
 import {
   Note,
   PRIORITY_LABEL,
@@ -84,14 +85,80 @@ function getRecognitionClass(): (new () => Recognition) | null {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
-/** Đọc to một đoạn chữ bằng giọng tiếng Việt của trình duyệt (nếu có). */
-function speak(text: string): void {
-  if (!('speechSynthesis' in window)) return;
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = 'vi-VN';
-  window.speechSynthesis.speak(utterance);
-}
+/** Ô chọn giọng đọc tiếng Việt và tốc độ đọc, đặt ở chân ngăn trợ lý. */
+const VoiceSettings: React.FC<{ onNoVoice: () => void }> = ({ onNoVoice }) => {
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => vietnameseVoices());
+  const [uri, setUri] = useState<string>(() => currentVoice()?.voiceURI ?? '');
+  const [rate, setRate] = useState<number>(savedRate);
+  useEffect(() => {
+    if (!ttsSupported()) return undefined;
+    // Danh sách giọng của trình duyệt có thể tải chậm: cập nhật khi trình duyệt báo
+    const update = () => {
+      const list = vietnameseVoices();
+      setVoices(list);
+      setUri((prev) => (list.some((v) => v.voiceURI === prev) ? prev : list[0]?.voiceURI ?? ''));
+    };
+    update();
+    window.speechSynthesis.addEventListener('voiceschanged', update);
+    return () => window.speechSynthesis.removeEventListener('voiceschanged', update);
+  }, []);
+  if (!ttsSupported()) return null;
+  const chosen = voices.find((v) => v.voiceURI === uri);
+  return (
+    <details className="text-[12px] text-slate-600">
+      <summary className="cursor-pointer select-none inline-flex items-center gap-1.5 hover:text-[#111827]">
+        <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+        <span>Giọng đọc: {chosen ? voiceLabel(chosen) : 'máy chưa có giọng tiếng Việt'}</span>
+      </summary>
+      {voices.length === 0 ? (
+        <p className="mt-1.5 leading-relaxed">{NO_VOICE_MESSAGE}</p>
+      ) : (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <label className="sr-only" htmlFor="tts-voice">Chọn giọng đọc</label>
+          <select
+            id="tts-voice"
+            value={uri}
+            onChange={(e) => {
+              setUri(e.target.value);
+              saveVoiceUri(e.target.value);
+            }}
+            className="h-[30px] px-2 rounded-[8px] border border-slate-200 bg-white text-[12px] text-slate-700 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6FE0]"
+          >
+            {voices.map((v) => (
+              <option key={v.voiceURI} value={v.voiceURI}>
+                {voiceLabel(v)}
+              </option>
+            ))}
+          </select>
+          <label className="sr-only" htmlFor="tts-rate">Tốc độ đọc</label>
+          <select
+            id="tts-rate"
+            value={rate}
+            onChange={(e) => {
+              const r = Number(e.target.value);
+              setRate(r);
+              saveRate(r);
+            }}
+            className="h-[30px] px-2 rounded-[8px] border border-slate-200 bg-white text-[12px] text-slate-700 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6FE0]"
+          >
+            <option value={0.85}>Đọc chậm</option>
+            <option value={1}>Tốc độ thường</option>
+            <option value={1.2}>Đọc nhanh</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => {
+              if (speakVi('Xin chào, mình là trợ lý ghi chú của bạn.') === 'no-voice') onNoVoice();
+            }}
+            className="h-[30px] px-2.5 rounded-[8px] border border-slate-200 bg-white hover:bg-slate-50 text-[12px] font-semibold text-slate-700 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6FE0]"
+          >
+            Nghe thử
+          </button>
+        </div>
+      )}
+    </details>
+  );
+};
 
 const SCREEN_NAME: Record<CopilotScreen, string> = {
   list: 'Danh sách ghi chú',
@@ -272,7 +339,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({ notes, context, on
         },
       ]);
       // Hỏi bằng giọng nói thì trợ lý cũng đọc to câu trả lời
-      if (viaVoice) speak(data.reply);
+      if (viaVoice && speakVi(data.reply) === 'no-voice') setVoiceError(NO_VOICE_MESSAGE);
     } catch {
       setMessages((prev) => [...prev, { role: 'assistant', text: 'Chưa gọi được AI, thử lại sau.' }]);
     } finally {
@@ -490,7 +557,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({ notes, context, on
                 }`}
               >
                 {message.viaVoice && <span className="block text-[11px] font-semibold opacity-80 mb-0.5">Qua giọng nói</span>}
-                {message.role === 'assistant' && message.nguon && (
+                {message.role === 'assistant' && message.nguon && (message.nguon === 'ngoai' || (message.sources?.length ?? 0) > 0) && (
                   <span
                     className={`inline-block mb-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold ${
                       message.nguon === 'ngoai' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'
@@ -499,13 +566,15 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({ notes, context, on
                     {message.nguon === 'ngoai' ? 'Kiến thức chung của AI, nên kiểm tra lại' : 'Từ ghi chú của bạn'}
                   </span>
                 )}
-                {message.role === 'assistant' && message.nguon && <br />}
+                {message.role === 'assistant' && message.nguon && (message.nguon === 'ngoai' || (message.sources?.length ?? 0) > 0) && <br />}
                 {message.text}
               </div>
-              {message.role === 'assistant' && index > 0 && 'speechSynthesis' in window && (
+              {message.role === 'assistant' && index > 0 && ttsSupported() && (
                 <button
                   type="button"
-                  onClick={() => speak(message.text)}
+                  onClick={() => {
+                    if (speakVi(message.text) === 'no-voice') setVoiceError(NO_VOICE_MESSAGE);
+                  }}
                   className="inline-flex items-center gap-1 text-[12px] font-medium text-slate-500 hover:text-[#2B5BC7] rounded px-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6FE0]"
                 >
                   <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -682,6 +751,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({ notes, context, on
             />
             <span>Cho AI trả lời cả ngoài ghi chú (có ghi nhãn nguồn)</span>
           </label>
+          <VoiceSettings onNoVoice={() => setVoiceError(NO_VOICE_MESSAGE)} />
           {voiceError && (
             <p role="alert" className="text-[12px] font-medium text-red-600">
               {voiceError}
