@@ -334,3 +334,9 @@ html[data-theme="tp"] .theme-chip-off { color: #94a7c2; }
   .theme-toggle[aria-checked="true"] * { animation: none !important; transition-duration: 0.01ms !important; }
   body { transition: none; }
 }
+
+/* Dải số liệu đầu trang: nền khung là màu đường kẻ, mỗi ô một nền riêng (khe 1px giữa các ô thành đường kẻ) */
+.kpi-banner { background-color: #e2e8f0; }
+.kpi-banner > * { background-color: #ffffff; }
+html[data-theme="tp"] .kpi-banner { background-color: #2a3b57; }
+html[data-theme="tp"] .kpi-banner > * { background-color: #0f1a2e; }

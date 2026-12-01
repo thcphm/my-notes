@@ -42,7 +42,7 @@ export const InsightsBanner: React.FC<InsightsBannerProps> = ({ notes, activeDay
   return (
     <section
       aria-label="Số liệu nhanh"
-      className="bg-white rounded-[14px] border border-slate-200/90 grid grid-cols-2 min-[1150px]:grid-cols-[150px_200px_1fr_auto] gap-px bg-clip-padding overflow-hidden [&>*]:bg-white kpi-banner"
+      className="rounded-[14px] border border-slate-200/90 grid grid-cols-2 min-[1150px]:grid-cols-[150px_200px_minmax(240px,1fr)_minmax(0,auto)] gap-px overflow-hidden kpi-banner"
     >
       <div className="px-4 py-3 flex flex-col justify-center">
         <span className="text-[12.5px] text-slate-500">Tổng ghi chú</span>
