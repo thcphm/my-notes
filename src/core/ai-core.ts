@@ -48,9 +48,9 @@ export const ASSISTANT_INSTRUCTION = [
 ].join('\n');
 
 export const TASK_TITLE =
-  'Nhiệm vụ lần này: tạo duy nhất một [Tiêu đề] tiếng Việt cho ghi chú. Bắt buộc không quá 8 từ, không dùng dấu ngoặc kép, không xuống dòng và không kết thúc bằng dấu chấm.';
+  'Nhiệm vụ lần này: tạo duy nhất một [Tiêu đề] tiếng Việt cho ghi chú. Bắt buộc không quá 8 từ, không dùng dấu ngoặc kép, không xuống dòng và không kết thúc bằng dấu chấm. Chỉ trả về chữ của tiêu đề, không kèm nhãn [Tiêu đề].';
 export const TASK_SUMMARY =
-  'Nhiệm vụ lần này: tóm tắt ghi chú thành tối đa 2 câu tiếng Việt súc tích, dễ hiểu. Không dùng gạch đầu dòng.';
+  'Nhiệm vụ lần này: tóm tắt ghi chú thành tối đa 2 câu tiếng Việt súc tích, dễ hiểu. Không dùng gạch đầu dòng. Chỉ trả về đoạn tóm tắt: không viết lại ghi chú theo cấu trúc 5 trường, không ghi nhãn như [Tiêu đề] hay [Nội dung].';
 export const TASK_TAGS =
   'Nhiệm vụ lần này: đọc ghi chú rồi chọn [Phân loại/Tag] và [Độ ưu tiên]. Ưu tiên dùng tag trong danh sách tag có sẵn; chỉ tạo tag mới khi không tag nào phù hợp. Trả về đúng một đối tượng JSON dạng {"tags":["HọcTập"],"uuTien":"cao"}; tags có 1 đến 3 phần tử, không kèm dấu #; uuTien là một trong: cao, trung-binh, thap.';
 export const TASK_ACTIONS =
@@ -154,6 +154,13 @@ export function parseJsonObject(text: string): Record<string, unknown> | null {
   }
 }
 
+/**
+ * Mô hình vừa quá tải hoặc không trả lời thì tạm bỏ qua trong 3 phút, để các lần gọi sau đi thẳng tới
+ * mô hình đang chạy thay vì chờ lại mô hình lỗi. Hết 3 phút thì thử lại từ mô hình đầu danh sách.
+ */
+const MODEL_COOLDOWN_MS = 3 * 60 * 1000;
+const modelBusyUntil = new Map<string, number>();
+
 /** Gọi Gemini với System Instruction cho trước, lần lượt qua các mô hình trong MODEL_FALLBACKS. */
 export async function generateWithFallback(
   ai: GoogleGenAI,
@@ -161,9 +168,13 @@ export async function generateWithFallback(
   systemInstruction: string,
 ) {
   let lastError: unknown = null;
-  for (const model of MODEL_FALLBACKS) {
+  const now = Date.now();
+  const ready = MODEL_FALLBACKS.filter((m) => (modelBusyUntil.get(m) ?? 0) <= now);
+  // Mọi mô hình đều đang bị tạm bỏ qua thì vẫn thử hết theo thứ tự
+  const order = ready.length ? ready : MODEL_FALLBACKS;
+  for (const model of order) {
     try {
-      return await withTimeout(
+      const result = await withTimeout(
         ai.models.generateContent({
           model,
           contents,
@@ -174,26 +185,31 @@ export async function generateWithFallback(
           },
         }),
       );
+      modelBusyUntil.delete(model);
+      return result;
     } catch (error) {
       lastError = error;
       let status = errorStatus(error);
       if (status === 400) {
         // Một số mô hình nhẹ không nhận cấu hình thinking: thử lại không kèm cấu hình đó
         try {
-          return await withTimeout(
+          const result = await withTimeout(
             ai.models.generateContent({
               model,
               contents,
               config: { systemInstruction, temperature: AI_TEMPERATURE },
             }),
           );
+          modelBusyUntil.delete(model);
+          return result;
         } catch (again) {
           lastError = again;
           status = errorStatus(again);
         }
       }
       if (![404, 429, 500, 503].includes(status)) throw lastError;
-      console.warn(`Mô hình ${model} chưa trả lời (lỗi ${status}), thử mô hình kế tiếp.`);
+      modelBusyUntil.set(model, Date.now() + MODEL_COOLDOWN_MS);
+      console.warn(`Mô hình ${model} chưa trả lời (lỗi ${status}), tạm bỏ qua 3 phút, thử mô hình kế tiếp.`);
     }
   }
   throw lastError;
@@ -235,7 +251,11 @@ export const AI_HANDLERS: Record<string, AiHandler> = {
       buildInstruction(ctx.subjects, TASK_TITLE),
     );
 
-    const rawTitle = (response.text ?? '').trim();
+    // Mô hình nhẹ đôi khi trả nhiều dòng hoặc kèm nhãn "[Tiêu đề]:"; chỉ lấy dòng đầu có chữ và bỏ nhãn
+    const rawTitle = ((response.text ?? '').split('\n').map((l) => l.trim()).find(Boolean) ?? '')
+      .replace(/^[-*\d.)\s]*/, '')
+      .replace(/^\**\[?\s*tiêu đề\s*\]?\**\s*[:：-]?\s*/i, '')
+      .replace(/\*\*/g, '');
     const cleanedTitle = rawTitle
       .replace(/^["'«“]+|["'»”]+$/g, '')
       .replace(/[.!?]+$/g, '')
