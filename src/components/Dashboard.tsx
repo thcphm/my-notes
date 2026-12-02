@@ -255,7 +255,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ notes, onBack }) => {
     };
   }, [notes]);
 
-  const maxTag = Math.max(1, ...stats.byTag.map(([, c]) => c));
   const maxWeek = Math.max(1, ...stats.weeks.map((w) => w.count));
   const usageRows = usage ? Object.entries(usage).sort((a, b) => b[0].localeCompare(a[0])) : [];
 
@@ -388,8 +387,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ notes, onBack }) => {
               {stats.byTag.map(([tag, count]) => (
                 <span
                   key={tag}
-                  className="px-2.5 py-1 rounded-full bg-[#EEF3FD] text-[#2B5BC7] font-semibold"
-                  style={{ fontSize: `${12 + Math.round((count / maxTag) * 5)}px` }}
+                  className="px-2.5 py-1 rounded-full bg-[#EEF3FD] text-[#2B5BC7] font-semibold text-[13px]"
                 >
                   #{tag} <span className="font-medium opacity-70 tabular-nums">{count}</span>
                 </span>
