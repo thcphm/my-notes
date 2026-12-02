@@ -261,13 +261,16 @@ async function startServer() {
     res.json({ offsets: next.offsets, background: TOAST_ON ? 'windows' : 'none' });
   });
 
+  // Bấm thông báo thì mở MY NOTES như icon trên máy (cửa sổ ứng dụng riêng), không mở tab trong trình duyệt mặc định.
+  // Liên kết mynotes: được đăng ký trỏ tới Mo-MY-NOTES.bat; không đăng ký được thì mở địa chỉ web như cũ.
+  let openLink = `http://localhost:${PORT}/`;
   const xmlEscape = (s: string) =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
   const showToast = (title: string, body: string) => {
     const xml =
-      `<toast activationType="protocol" launch="http://localhost:${PORT}/" scenario="reminder">` +
+      `<toast activationType="protocol" launch="${openLink}" scenario="reminder">` +
       `<visual><binding template="ToastGeneric"><text>${xmlEscape(title)}</text><text>${xmlEscape(body)}</text></binding></visual>` +
-      `<actions><action content="Mở MY NOTES" activationType="protocol" arguments="http://localhost:${PORT}/"/>` +
+      `<actions><action content="Mở MY NOTES" activationType="protocol" arguments="${openLink}"/>` +
       `<action content="Đóng" activationType="system" arguments="dismiss"/></actions>` +
       `<audio src="ms-winsoundevent:Notification.Reminder"/></toast>`;
     const script = [
@@ -315,6 +318,18 @@ async function startServer() {
       }
     } catch {
       // Không đăng ký được thì thông báo vẫn hiện, chỉ thiếu tên và biểu tượng
+    }
+    const launcher = path.join(process.cwd(), 'Mo-MY-NOTES.bat');
+    if (fs.existsSync(launcher)) {
+      const proto = 'HKCU\\Software\\Classes\\mynotes';
+      try {
+        execFileSync('reg', ['add', proto, '/ve', '/t', 'REG_SZ', '/d', 'URL:MY NOTES', '/f'], { stdio: 'ignore', windowsHide: true });
+        execFileSync('reg', ['add', proto, '/v', 'URL Protocol', '/t', 'REG_SZ', '/d', '', '/f'], { stdio: 'ignore', windowsHide: true });
+        execFileSync('reg', ['add', `${proto}\\shell\\open\\command`, '/ve', '/t', 'REG_SZ', '/d', `"${launcher}"`, '/f'], { stdio: 'ignore', windowsHide: true });
+        openLink = 'mynotes:open';
+      } catch {
+        // Giữ liên kết web
+      }
     }
     setTimeout(checkReminders, 10000);
     setInterval(checkReminders, 60000);
