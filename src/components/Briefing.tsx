@@ -1,15 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, BellRing, RefreshCw, Sparkles } from 'lucide-react';
+import { BellOff, BellRing, RefreshCw, Sparkles } from 'lucide-react';
 import { Note, PRIORITY_LABEL, PROGRESS_LABEL, getPriority, getProgress } from '../types/note';
-import { DUE_STYLE, dueInfo, formatDue } from '../utils/deadline';
+import { DUE_STYLE, dueInfo } from '../utils/deadline';
 import { formatDateToDisplay, getTodayIsoDate } from '../utils/storage';
+import { REMINDER_OPTIONS } from '../core/reminder-core';
+import { useReminderState } from '../utils/reminders';
 
 /**
  * Thành phần Briefing (Bản tin hôm nay): hiện ngay khi mở ứng dụng.
  * - Ba con số của ngày: ghi chú hôm nay, đang làm, sắp đến hạn.
  * - Danh sách hạn nộp trong 7 ngày tới và các hạn đã quá.
  * - Một đoạn AI tóm việc nên làm hôm nay, tự lấy một lần mỗi ngày và nhớ lại trong ngày.
- * - Nhắc hạn bằng thông báo của trình duyệt khi còn dưới 24 giờ (nếu người dùng bật).
+ * - Cho biết đang nhắc hạn trước bao lâu (cài đặt và thông báo nằm ở src/utils/reminders.ts, trang Lịch và kế hoạch).
  */
 
 interface BriefingProps {
@@ -18,9 +20,55 @@ interface BriefingProps {
 }
 
 const CACHE_KEY = 'my_notes_briefing_v1';
-const NOTIFIED_KEY = 'my_notes_notified_v1';
 
-function readCache(today: string): string | null {
+/**
+ * Gọi AI tóm việc hôm nay từ các ghi chú đang hoạt động; lưu kết quả để dùng lại trong ngày.
+ * Dùng chung cho Bản tin (máy tính) và màn Hôm nay (điện thoại).
+ */
+export async function requestBriefing(active: Note[], today: string): Promise<{ text: string } | { error: string }> {
+  try {
+    const response = await fetch('/api/ai/briefing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        homNay: formatDateToDisplay(today),
+        notes: active
+          .filter(
+            (n) =>
+              n.ngay === today ||
+              getProgress(n) === 'dang' ||
+              (n.hanNop && getProgress(n) !== 'xong') ||
+              (getPriority(n) === 'cao' && getProgress(n) !== 'xong')
+          )
+          .slice(0, 40)
+          .map((n) => ({
+            tieuDe: n.tieuDe,
+            monHoc: n.monHoc,
+            ngay: formatDateToDisplay(n.ngay),
+            uuTien: PRIORITY_LABEL[getPriority(n)],
+            tienDo: PROGRESS_LABEL[getProgress(n)],
+            hanNop: n.hanNop ? dueInfo(n.hanNop, false)?.text : null,
+            viecChuaXong: (n.viecCanLam ?? []).filter((t) => !t.done).map((t) => t.text),
+          })),
+      }),
+    });
+    const json = await response.json();
+    if (!response.ok || typeof json?.briefing !== 'string') {
+      // Trên điện thoại chưa nhập khóa Gemini thì báo rõ chỗ nhập khóa
+      return { error: typeof json?.error === 'string' && json.error.includes('khóa') ? json.error : 'Chưa gọi được AI, thử lại sau.' };
+    }
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ date: today, text: json.briefing }));
+    } catch {
+      // Bỏ qua lỗi localStorage
+    }
+    return { text: json.briefing };
+  } catch {
+    return { error: 'Chưa gọi được AI, thử lại sau.' };
+  }
+}
+
+export function readCache(today: string): string | null {
   try {
     const raw = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
     return raw && raw.date === today && typeof raw.text === 'string' ? raw.text : null;
@@ -34,9 +82,7 @@ export const Briefing: React.FC<BriefingProps> = ({ notes, onOpenDetail }) => {
   const [text, setText] = useState<string | null>(() => readCache(today));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [permission, setPermission] = useState<string>(() =>
-    'Notification' in window ? Notification.permission : 'unsupported'
-  );
+  const reminders = useReminderState();
   const requested = useRef(false);
 
   const data = useMemo(() => {
@@ -58,49 +104,10 @@ export const Briefing: React.FC<BriefingProps> = ({ notes, onOpenDetail }) => {
     if (data.active.length === 0) return;
     setLoading(true);
     setError(null);
-    try {
-      const response = await fetch('/api/ai/briefing', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          homNay: formatDateToDisplay(today),
-          notes: data.active
-            .filter(
-              (n) =>
-                n.ngay === today ||
-                getProgress(n) === 'dang' ||
-                (n.hanNop && getProgress(n) !== 'xong') ||
-                (getPriority(n) === 'cao' && getProgress(n) !== 'xong')
-            )
-            .slice(0, 40)
-            .map((n) => ({
-              tieuDe: n.tieuDe,
-              monHoc: n.monHoc,
-              ngay: formatDateToDisplay(n.ngay),
-              uuTien: PRIORITY_LABEL[getPriority(n)],
-              tienDo: PROGRESS_LABEL[getProgress(n)],
-              hanNop: n.hanNop ? dueInfo(n.hanNop, false)?.text : null,
-              viecChuaXong: (n.viecCanLam ?? []).filter((t) => !t.done).map((t) => t.text),
-            })),
-        }),
-      });
-      const json = await response.json();
-      if (!response.ok || typeof json?.briefing !== 'string') {
-        // Trên điện thoại chưa nhập khóa Gemini thì báo rõ chỗ nhập khóa
-        setError(typeof json?.error === 'string' && json.error.includes('khóa') ? json.error : 'Chưa gọi được AI, thử lại sau.');
-        return;
-      }
-      setText(json.briefing);
-      try {
-        localStorage.setItem(CACHE_KEY, JSON.stringify({ date: today, text: json.briefing }));
-      } catch {
-        // Bỏ qua lỗi localStorage
-      }
-    } catch {
-      setError('Chưa gọi được AI, thử lại sau.');
-    } finally {
-      setLoading(false);
-    }
+    const result = await requestBriefing(data.active, today);
+    if ('text' in result) setText(result.text);
+    else setError(result.error);
+    setLoading(false);
   };
 
   // Lần mở đầu tiên trong ngày: tự lấy bản tin một lần
@@ -111,43 +118,6 @@ export const Briefing: React.FC<BriefingProps> = ({ notes, onOpenDetail }) => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.active.length]);
-
-  // Nhắc hạn bằng thông báo trình duyệt khi còn dưới 24 giờ, mỗi hạn chỉ nhắc một lần
-  useEffect(() => {
-    if (permission !== 'granted') return;
-    const check = () => {
-      let notified: string[] = [];
-      try {
-        notified = JSON.parse(localStorage.getItem(NOTIFIED_KEY) || '[]');
-      } catch {
-        notified = [];
-      }
-      const now = Date.now();
-      for (const { note, due } of data.upcoming) {
-        const key = `${note.id}|${note.hanNop}`;
-        const left = due!.date.getTime() - now;
-        if (left > 0 && left <= 86400000 && !notified.includes(key)) {
-          new Notification(`Sắp đến hạn: ${note.tieuDe || 'Ghi chú'}`, {
-            body: `${note.monHoc} · hạn ${formatDue(due!.date)}`,
-          });
-          notified.push(key);
-        }
-      }
-      try {
-        localStorage.setItem(NOTIFIED_KEY, JSON.stringify(notified.slice(-200)));
-      } catch {
-        // Bỏ qua lỗi localStorage
-      }
-    };
-    check();
-    const timer = window.setInterval(check, 60000);
-    return () => window.clearInterval(timer);
-  }, [permission, data.upcoming]);
-
-  const enableNotifications = async () => {
-    if (!('Notification' in window)) return;
-    setPermission(await Notification.requestPermission());
-  };
 
   const figures = [
     { label: 'Ghi chú hôm nay', value: data.todayNotes.length },
@@ -212,25 +182,17 @@ export const Briefing: React.FC<BriefingProps> = ({ notes, onOpenDetail }) => {
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-[14px] font-semibold text-[#111827]">Sắp đến hạn</h3>
-          {permission === 'default' && (
-            <button
-              type="button"
-              onClick={() => void enableNotifications()}
-              className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#2B5BC7] hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6FE0] rounded"
-            >
-              <Bell className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Bật thông báo nhắc hạn</span>
-            </button>
-          )}
-          {permission === 'granted' && (
-            <span className="inline-flex items-center gap-1.5 text-[12.5px] text-slate-500">
+          <span className="inline-flex items-center gap-1.5 text-[12.5px] text-slate-500">
+            {reminders.offsets.length ? (
               <BellRing className="w-3.5 h-3.5" aria-hidden="true" />
-              Đang nhắc khi còn dưới 24 giờ
-            </span>
-          )}
-          {permission === 'denied' && (
-            <span className="text-[12.5px] text-slate-500">Trình duyệt đang chặn thông báo của trang này.</span>
-          )}
+            ) : (
+              <BellOff className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            {reminders.offsets.length
+              ? `Nhắc ${REMINDER_OPTIONS.filter((o) => reminders.offsets.includes(o.key)).map((o) => o.label).join(', ')}`
+              : 'Đang tắt nhắc hạn'}
+            <span className="hidden min-[900px]:inline">(đổi ở Lịch và kế hoạch)</span>
+          </span>
         </div>
         {data.upcoming.length === 0 ? (
           <p className="text-[13.5px] text-slate-500">

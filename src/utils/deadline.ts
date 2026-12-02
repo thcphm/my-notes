@@ -1,4 +1,5 @@
 import { Note } from '../types/note';
+import { type ReminderKey, offsetMinutes, reminderTitle } from '../core/reminder-core';
 
 /**
  * Tiện ích cho hạn nộp của ghi chú: tính trạng thái hạn, tạo đường dẫn Google Calendar
@@ -65,7 +66,7 @@ export function calendarUrl(note: Note): string | null {
   const end = new Date(due.getTime() + 30 * 60000);
   const params = new URLSearchParams({
     action: 'TEMPLATE',
-    text: `Hạn nộp: ${note.tieuDe || 'Ghi chú'} (${note.monHoc})`,
+    text: reminderTitle(note),
     dates: `${stamp(due)}/${stamp(end)}`,
     details: note.noiDung.slice(0, 600),
     ctz: 'Asia/Ho_Chi_Minh',
@@ -77,50 +78,82 @@ function icsEscape(text: string): string {
   return text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 }
 
-/** Nội dung file .ics cho hạn nộp, kèm hai lần nhắc: trước 1 ngày và trước 1 giờ. */
-export function icsText(note: Note): string | null {
+/** Giờ UTC dạng 20261209T165900Z: lịch nào cũng hiểu đúng, không cần khai báo múi giờ. */
+function utcStamp(date: Date): string {
+  return `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}T${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}Z`;
+}
+
+/** Chuẩn .ics: mỗi dòng tối đa 75 byte, dòng dài gập xuống dòng mới bắt đầu bằng dấu cách. */
+function fold(line: string): string {
+  const enc = new TextEncoder();
+  const parts: string[] = [];
+  let cur = '';
+  let bytes = 0;
+  for (const ch of line) {
+    const size = enc.encode(ch).length;
+    if (bytes + size > (parts.length ? 74 : 75)) {
+      parts.push(cur);
+      cur = '';
+      bytes = 0;
+    }
+    cur += ch;
+    bytes += size;
+  }
+  parts.push(cur);
+  return parts.join('\r\n ');
+}
+
+function icsEvent(note: Note, offsets: ReminderKey[], now: Date): string[] | null {
   const due = parseDue(note.hanNop);
   if (!due) return null;
   const end = new Date(due.getTime() + 30 * 60000);
+  const title = icsEscape(reminderTitle(note));
+  const lines = [
+    'BEGIN:VEVENT',
+    `UID:${note.id}@my-notes`,
+    `DTSTAMP:${utcStamp(now)}`,
+    `DTSTART:${utcStamp(due)}`,
+    `DTEND:${utcStamp(end)}`,
+    `SUMMARY:${title}`,
+    `DESCRIPTION:${icsEscape(note.noiDung.slice(0, 600))}`,
+  ];
+  for (const key of offsets) {
+    lines.push('BEGIN:VALARM', `TRIGGER:-PT${offsetMinutes(key)}M`, 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'END:VALARM');
+  }
+  lines.push('END:VEVENT');
+  return lines;
+}
+
+/** Nội dung file .ics cho một hoặc nhiều hạn nộp, mỗi hạn có lời nhắc theo các mốc đã chọn. */
+export function icsText(notes: Note[], offsets: ReminderKey[]): string | null {
   const now = new Date();
-  const utc = `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}T${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}${pad(now.getUTCSeconds())}Z`;
-  const title = icsEscape(`Hạn nộp: ${note.tieuDe || 'Ghi chú'} (${note.monHoc})`);
+  const events = notes.map((n) => icsEvent(n, offsets, now)).filter((e): e is string[] => !!e);
+  if (events.length === 0) return null;
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//MY NOTES//Ghi chu ca nhan//VI',
     'CALSCALE:GREGORIAN',
-    'BEGIN:VEVENT',
-    `UID:${note.id}@my-notes`,
-    `DTSTAMP:${utc}`,
-    `DTSTART;TZID=Asia/Ho_Chi_Minh:${stamp(due)}`,
-    `DTEND;TZID=Asia/Ho_Chi_Minh:${stamp(end)}`,
-    `SUMMARY:${title}`,
-    `DESCRIPTION:${icsEscape(note.noiDung.slice(0, 600))}`,
-    'BEGIN:VALARM',
-    'TRIGGER:-P1D',
-    'ACTION:DISPLAY',
-    `DESCRIPTION:${title}`,
-    'END:VALARM',
-    'BEGIN:VALARM',
-    'TRIGGER:-PT1H',
-    'ACTION:DISPLAY',
-    `DESCRIPTION:${title}`,
-    'END:VALARM',
-    'END:VEVENT',
+    'METHOD:PUBLISH',
+    'X-WR-CALNAME:MY NOTES - Hạn nộp',
+    ...events.flat(),
     'END:VCALENDAR',
     '',
-  ].join('\r\n');
+  ]
+    .map(fold)
+    .join('\r\n');
 }
 
-export function downloadIcs(note: Note): boolean {
-  const text = icsText(note);
+export function downloadIcs(notes: Note[], offsets: ReminderKey[], fileName: string): boolean {
+  const text = icsText(notes, offsets);
   if (!text) return false;
   const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `han-nop-${note.id}.ics`;
+  link.download = fileName;
+  document.body.appendChild(link);
   link.click();
-  URL.revokeObjectURL(url);
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
   return true;
 }

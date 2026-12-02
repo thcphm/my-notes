@@ -11,6 +11,7 @@ import {
   subjectOf,
 } from '../types/note';
 import { formatDateToDisplay, getTodayIsoDate } from '../utils/storage';
+import { ReminderPanel } from './ReminderPanel';
 
 /**
  * Thành phần Planner (Màn hình Lịch và Kế hoạch): hai cách nhìn cùng một dữ liệu ghi chú.
@@ -155,6 +156,8 @@ export const Planner: React.FC<PlannerProps> = ({ notes, onBack, onOpenDetail, o
           Ghi chú xếp theo ngày. Kéo thẻ sang ngày khác để đổi ngày; mọi thay đổi ở đây cũng là thay đổi trên ghi chú.
         </p>
       </div>
+
+      <ReminderPanel notes={notes} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">

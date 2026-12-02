@@ -10,6 +10,8 @@
  * nhận lại bản đã gộp (src/core/sync-core.ts).
  */
 import { type SyncNote, type Tombstones, mergeSync, stampChanges } from '../core/sync-core';
+import { type ReminderSettings, cleanReminderSettings } from '../core/reminder-core';
+import { scheduleNativeReminders } from './notify';
 
 const DB_KEY = 'my_notes_device_db_v1';
 const SETTINGS_KEY = 'my_notes_device_settings_v1';
@@ -71,6 +73,28 @@ function readDb(): DeviceDb {
 
 function writeDb(db: DeviceDb) {
   localStorage.setItem(DB_KEY, JSON.stringify(db));
+  rescheduleReminders();
+}
+
+/* ---------------- Nhắc hạn nộp trên điện thoại ---------------- */
+const REMINDER_KEY = 'my_notes_device_reminders_v1';
+
+function readReminderSettings(): ReminderSettings {
+  try {
+    const raw = localStorage.getItem(REMINDER_KEY);
+    return cleanReminderSettings(raw ? JSON.parse(raw) : null);
+  } catch {
+    return cleanReminderSettings(null);
+  }
+}
+
+let reminderTimer: number | undefined;
+/** Ghi chú hoặc cài đặt nhắc vừa đổi: đặt lại lịch thông báo sau một nhịp ngắn (gộp nhiều lần ghi liền nhau). */
+export function rescheduleReminders() {
+  window.clearTimeout(reminderTimer);
+  reminderTimer = window.setTimeout(() => {
+    void scheduleNativeReminders(readDb().notes, readReminderSettings());
+  }, 800);
 }
 
 export function loadDeviceSettings(): DeviceSettings {
@@ -155,6 +179,13 @@ async function handleApi(url: URL, method: string, bodyText: string | null): Pro
     return json(200, { ok: true, count: db.notes.length, version: String(db.version) });
   }
   if (p === '/api/usage') return json(200, { days: db.usage });
+  if (p === '/api/reminders' && method === 'GET') return json(200, { ...readReminderSettings(), background: 'phone' });
+  if (p === '/api/reminders' && method === 'PUT') {
+    const next = cleanReminderSettings(body);
+    localStorage.setItem(REMINDER_KEY, JSON.stringify(next));
+    rescheduleReminders();
+    return json(200, { ...next, background: 'phone' });
+  }
 
   const core = await import('../core/ai-core');
   const subjects = core.cleanSubjects(db.subjects) ?? core.DEFAULT_SUBJECTS;
@@ -250,4 +281,5 @@ export function installNativeApi() {
     return original(input, init);
   };
   document.documentElement.dataset.native = '1';
+  rescheduleReminders();
 }

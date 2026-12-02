@@ -8,6 +8,9 @@ import {
   PROGRESS_LABEL,
   PROGRESS_LIST,
   Progress,
+  PRIORITY_LABEL,
+  PRIORITY_LIST,
+  Priority,
   SubjectCode,
   getPriority,
   getProgress,
@@ -73,6 +76,8 @@ interface NoteListProps {
   onClearAi: () => void;
   activeProgress: Progress | null;
   onSelectProgress: (progress: Progress | null) => void;
+  activePriority: Priority | null;
+  onSelectPriority: (priority: Priority | null) => void;
   onChangeProgress: (note: Note, progress: Progress) => void;
   onVoiceSave: (draft: DraftNote) => void;
   activeDay: string | null;
@@ -103,6 +108,8 @@ export const NoteList: React.FC<NoteListProps> = ({
   onClearAi,
   activeProgress,
   onSelectProgress,
+  activePriority,
+  onSelectPriority,
   onChangeProgress,
   onVoiceSave,
   activeDay,
@@ -127,7 +134,7 @@ export const NoteList: React.FC<NoteListProps> = ({
 
   useEffect(() => {
     setPage(1);
-  }, [searchQuery, sortOrder, activeCategory, activeSubject, activeTag, activeProgress, aiSearch.answer]);
+  }, [searchQuery, sortOrder, activeCategory, activeSubject, activeTag, activeProgress, activePriority, aiSearch.answer]);
 
   const goToPage = (next: number) => {
     setPage(Math.min(totalPages, Math.max(1, next)));
@@ -156,6 +163,8 @@ export const NoteList: React.FC<NoteListProps> = ({
       default:
         return aiSearch.answer
           ? 'Ghi chú AI tìm được'
+          : activePriority
+            ? `Ghi chú ưu tiên ${PRIORITY_LABEL[activePriority]}`
           : activeTag
             ? `Ghi chú gắn tag #${activeTag}`
             : 'Ghi chú gần đây';
@@ -166,6 +175,7 @@ export const NoteList: React.FC<NoteListProps> = ({
     searchQuery.trim().length > 0 ||
     activeTag !== null ||
     activeProgress !== null ||
+    activePriority !== null ||
     activeDay !== null ||
     activeSubject !== null ||
     (activeCategory !== null && activeCategory !== 'all');
@@ -186,7 +196,7 @@ export const NoteList: React.FC<NoteListProps> = ({
       </div>
 
       {/* Bản tin hôm nay: chỉ hiện ở danh sách đầy đủ, không hiện khi đang lọc hay tìm */}
-      {activeCategory === 'all' && !activeSubject && !activeTag && !activeProgress && !activeDay && !searchQuery.trim() && (
+      {activeCategory === 'all' && !activeSubject && !activeTag && !activeProgress && !activePriority && !activeDay && !searchQuery.trim() && (
         <Briefing notes={allActiveNotes} onOpenDetail={onViewDetail} />
       )}
 
@@ -286,6 +296,30 @@ export const NoteList: React.FC<NoteListProps> = ({
               }`}
             >
               {PROGRESS_LABEL[p]} <span className="font-medium tabular-nums opacity-70">{count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Hàng nút lọc theo độ ưu tiên (bấm nhãn ưu tiên trên thẻ cũng lọc theo cách này) */}
+      <div className="-mt-2 flex flex-wrap items-center gap-2" aria-label="Lọc theo độ ưu tiên">
+        <span className="text-[13px] font-semibold text-slate-600 mr-1">Ưu tiên</span>
+        {PRIORITY_LIST.map((p) => {
+          const isSelected = activePriority === p;
+          const count = allActiveNotes.filter((n) => getPriority(n) === p).length;
+          return (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={isSelected}
+              onClick={() => onSelectPriority(isSelected ? null : p)}
+              className={`px-3 py-1 rounded-full text-[12.5px] font-semibold border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6FE0] ${
+                isSelected
+                  ? 'border-[#3B6FE0] bg-[#EEF3FD] text-[#2B5BC7]'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              {PRIORITY_LABEL[p]} <span className="font-medium tabular-nums opacity-70">{count}</span>
             </button>
           );
         })}
@@ -416,6 +450,8 @@ export const NoteList: React.FC<NoteListProps> = ({
               tienDo={getProgress(note)}
               hanNop={note.hanNop}
               onChangeProgress={onChangeProgress}
+              onSelectPriority={(p) => { onSelectPriority(p); listTopRef.current?.scrollIntoView({ block: 'start' }); }}
+              onSelectTag={(t) => { onSelectTag(t); listTopRef.current?.scrollIntoView({ block: 'start' }); }}
               note={note}
               onEdit={onEditNote}
               onDelete={onDeleteNote}

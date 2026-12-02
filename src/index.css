@@ -340,3 +340,59 @@ html[data-theme="tp"] .theme-chip-off { color: #94a7c2; }
 .kpi-banner > * { background-color: #ffffff; }
 html[data-theme="tp"] .kpi-banner { background-color: #2a3b57; }
 html[data-theme="tp"] .kpi-banner > * { background-color: #0f1a2e; }
+
+/* ---------- Giao diện điện thoại (màn hình hẹp hơn 900px): Hôm nay, Ghi chú, Lịch ----------
+   Bảng màu riêng cho các màn này, có bản sáng và bản tối (TP mode). Thẻ trắng viền mảnh trên nền xám xanh,
+   khối đầu trang navy, màu nhấn xanh dương; không đổ bóng, không phát sáng. */
+:root {
+  --m-bg: #F2F4F8; --m-card: #FFFFFF; --m-line: #E2E7EF; --m-line2: #EDF0F5; --m-soft: #EEF1F6;
+  --m-text: #0F1B2D; --m-muted: #637085; --m-faint: #9AA4B4;
+  --m-navy: #16233D; --m-navy-text: #FFFFFF; --m-navy-muted: #A3B3CD; --m-navy-line: #2F4266;
+  --m-accent: #2B5BC7; --m-accent-bg: #E8EFFC; --m-on-accent: #FFFFFF;
+  --m-danger: #B42F2A; --m-danger-bg: #FCEBEA; --m-warn: #8F5508; --m-warn-bg: #FDF1DC;
+  --m-ok: #0F7A5A; --m-ok-bg: #E1F3EA; --m-swipe: #0F7A5A; --m-sel-bg: #16233D; --m-sel-text: #FFFFFF;
+}
+html[data-theme="tp"] {
+  --m-bg: #0a1220; --m-card: #0f1a2e; --m-line: #1f2f4b; --m-line2: #17253c; --m-soft: #132238;
+  --m-text: #dfe8f3; --m-muted: #94a7c2; --m-faint: #61738f;
+  --m-navy: #060b16; --m-navy-text: #dfe8f3; --m-navy-muted: #94a7c2; --m-navy-line: #2a3b57;
+  --m-accent: #4fdcff; --m-accent-bg: rgba(79,220,255,0.12); --m-on-accent: #05101c;
+  --m-danger: #ff8a8a; --m-danger-bg: rgba(255,138,138,0.12); --m-warn: #f2c879; --m-warn-bg: rgba(242,200,121,0.12);
+  --m-ok: #86e28a; --m-ok-bg: rgba(134,226,138,0.12); --m-swipe: #2f7a4f; --m-sel-bg: #4fdcff; --m-sel-text: #05101c;
+}
+.m-screen { background: var(--m-bg); color: var(--m-text); margin: -16px; min-height: calc(100dvh - 64px); padding-bottom: 24px; }
+.m-screen h1, .m-screen h2 { text-shadow: none !important; }
+.m-card { background: var(--m-card); border: 1px solid var(--m-line); border-radius: 16px; }
+.m-muted { color: var(--m-muted); }
+.m-faint { color: var(--m-faint); }
+.m-accent { color: var(--m-accent); }
+.m-title { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
+.m-section { font-size: 13px; font-weight: 600; color: var(--m-muted); }
+.m-chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; white-space: nowrap;
+  font-size: 13px; font-weight: 500; background: var(--m-card); border: 1px solid var(--m-line); color: var(--m-text); cursor: pointer; }
+.m-chip[aria-pressed="true"] { background: var(--m-navy); border-color: var(--m-navy); color: var(--m-navy-text); }
+html[data-theme="tp"] .m-chip[aria-pressed="true"] { background: var(--m-accent); border-color: var(--m-accent); color: var(--m-on-accent); }
+.m-iconbtn { width: 40px; height: 40px; flex: none; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--m-soft); color: var(--m-text); cursor: pointer; position: relative; }
+.m-iconbtn.is-on { background: var(--m-navy); color: var(--m-navy-text); }
+html[data-theme="tp"] .m-iconbtn.is-on { background: var(--m-accent); color: var(--m-on-accent); }
+.m-input { width: 100%; height: 40px; border-radius: 12px; background: var(--m-soft); border: 1px solid transparent; padding: 0 12px 0 36px;
+  font-size: 14px; color: var(--m-text); outline: none; }
+.m-input:focus { border-color: var(--m-accent); background: var(--m-card); }
+.m-input::placeholder { color: var(--m-faint); }
+.m-primary { background: var(--m-accent); color: var(--m-on-accent); border-radius: 12px; font-weight: 600; cursor: pointer; }
+.m-hscroll { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 0 16px; }
+.m-hscroll::-webkit-scrollbar { display: none; }
+.m-hscroll > * { scroll-snap-align: start; scroll-margin-left: 16px; }
+.m-row + .m-row { border-top: 1px solid var(--m-line2); }
+.m-screen :focus-visible, .m-sheet :focus-visible { outline: 2px solid var(--m-accent); outline-offset: 2px; }
+.m-sheet { background: var(--m-card); color: var(--m-text); border-radius: 20px 20px 0 0; }
+.bottom-nav { background: var(--m-card) !important; border-color: var(--m-line) !important; }
+@media (prefers-reduced-motion: no-preference) {
+  .m-sheet { animation: m-sheet-in .24s cubic-bezier(0.23, 1, 0.32, 1); }
+  .m-swipe-back { transition: transform .2s cubic-bezier(0.23, 1, 0.32, 1); }
+}
+@keyframes m-sheet-in { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+
+/* Nút micro (VoiceNote) đặt trong hàng tìm kiếm của màn Ghi chú điện thoại */
+.m-voice > button { width: 40px !important; height: 40px !important; border: 0 !important; background: var(--m-soft) !important; color: var(--m-accent) !important; }

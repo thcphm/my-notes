@@ -31,6 +31,8 @@ import {
 } from '../types/note';
 import { DUE_STYLE, calendarUrl, downloadIcs, dueInfo } from '../utils/deadline';
 import { formatDateTimeDisplay } from '../utils/storage';
+import { getReminderState } from '../utils/reminders';
+import { isNativeApp } from '../platform/native';
 
 /**
  * Thành phần NoteDetailModal: Hộp thoại xem đầy đủ nội dung ghi chú.
@@ -477,14 +479,17 @@ export const NoteDetailModal: React.FC<NoteDetailModalProps> = ({
                 <CalendarPlus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Thêm vào Google Calendar</span>
               </a>
-              <button
-                type="button"
-                onClick={() => downloadIcs(note)}
-                className="inline-flex items-center gap-1.5 h-[32px] px-3 rounded-[10px] border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[12.5px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6FE0]"
-              >
-                <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Tải file .ics</span>
-              </button>
+              {!isNativeApp() && (
+                <button
+                  type="button"
+                  onClick={() => downloadIcs([note], getReminderState().offsets, `han-nop-${note.id}.ics`)}
+                  title="Tải file lịch .ics, mở bằng Outlook, Lịch Windows hoặc điện thoại; lời nhắc theo cài đặt ở trang Lịch và kế hoạch"
+                  className="inline-flex items-center gap-1.5 h-[32px] px-3 rounded-[10px] border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[12.5px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6FE0]"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Lịch trên máy (.ics)</span>
+                </button>
+              )}
             </div>
           )}
 

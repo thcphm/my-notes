@@ -14,12 +14,19 @@ import { DeviceSync } from './components/DeviceSync';
 import { MindMap } from './components/MindMap';
 import { BottomNav } from './components/BottomNav';
 import { TopBar } from './components/TopBar';
+import { useInPageReminders } from './utils/reminders';
+import { isPhoneNow, useIsPhone } from './hooks/useIsPhone';
+import { MobileHome } from './components/mobile/MobileHome';
+import { MobileNoteList } from './components/mobile/MobileNoteList';
+import { MobilePlanner } from './components/mobile/MobilePlanner';
 import {
   CategoryFilter,
   Note,
   PRIORITY_LIST,
+  Priority,
   Progress,
   cleanTag,
+  getPriority,
   getProgress,
   SortOrder,
   SubjectCode,
@@ -51,7 +58,7 @@ import {
  * đồng thời xử lý lọc, tìm kiếm, sắp xếp và lưu dữ liệu bền vững vào localStorage.
  */
 
-type ScreenMode = 'list' | 'form' | 'categories' | 'dashboard' | 'planner' | 'study' | 'sync';
+type ScreenMode = 'today' | 'list' | 'form' | 'categories' | 'dashboard' | 'planner' | 'study' | 'sync';
 
 function normalizeVietnamese(str: string): string {
   return str
@@ -63,6 +70,8 @@ function normalizeVietnamese(str: string): string {
 
 export default function App() {
   const [notes, setNotes] = useState<Note[]>(() => loadNotesFromStorage());
+  // Nhắc hạn nộp: đọc cài đặt; nơi không có thông báo chạy ngầm thì trình duyệt tự nhắc khi trang đang mở
+  useInPageReminders(notes);
   const [lastUpdated, setLastUpdated] = useState<string>(() =>
     loadLastUpdated()
   );
@@ -70,7 +79,9 @@ export default function App() {
     loadLogoFromStorage()
   );
 
-  const [screen, setScreen] = useState<ScreenMode>('list');
+  // Điện thoại mở vào màn Hôm nay; máy tính mở vào danh sách ghi chú như trước
+  const [screen, setScreen] = useState<ScreenMode>(() => (isPhoneNow() ? 'today' : 'list'));
+  const isPhone = useIsPhone();
   const [editingNote, setEditingNote] = useState<Note | null>(null);
   const [presetDate, setPresetDate] = useState<string | null>(null);
   const [presetProgress, setPresetProgress] = useState<Progress | null>(null);
@@ -86,6 +97,7 @@ export default function App() {
   const [sortOrder, setSortOrder] = useState<SortOrder>('newest');
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [activeProgress, setActiveProgress] = useState<Progress | null>(null);
+  const [activePriority, setActivePriority] = useState<Priority | null>(null);
   const [activeDay, setActiveDay] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [tagCatalog, setTagCatalog] = useState<string[]>(() => loadTagCatalog());
@@ -313,6 +325,7 @@ export default function App() {
 
       if (activeTag && !(note.tags ?? []).includes(activeTag)) return false;
       if (activeProgress && getProgress(note) !== activeProgress) return false;
+      if (activePriority && getPriority(note) !== activePriority) return false;
       if (activeDay && note.ngay !== activeDay) return false;
 
       // Lọc theo từ khóa tìm kiếm (tiêu đề, nội dung, mã môn, tên môn, ngày, tag)
@@ -350,7 +363,7 @@ export default function App() {
         ? bTime.localeCompare(aTime)
         : aTime.localeCompare(bTime);
     });
-  }, [notes, activeCategory, activeSubject, activeTag, activeProgress, activeDay, aiResultIds, searchQuery, sortOrder]);
+  }, [notes, activeCategory, activeSubject, activeTag, activeProgress, activePriority, activeDay, aiResultIds, searchQuery, sortOrder]);
 
   const handleSelectCategory = (category: CategoryFilter) => {
     setActiveCategory(category);
@@ -373,7 +386,7 @@ export default function App() {
     setEditingNote(null);
     setPresetDate(null);
     setPresetProgress(null);
-    setReturnScreen('list');
+    setReturnScreen(screen === 'today' || screen === 'planner' ? screen : 'list');
     setScreen('form');
   };
 
@@ -398,6 +411,7 @@ export default function App() {
   const handleOpenEditForm = (note: Note) => {
     setDetailNote(null);
     setEditingNote(note);
+    if (screen !== 'form') setReturnScreen(screen);
     setScreen('form');
   };
 
@@ -468,9 +482,11 @@ export default function App() {
 
   // Ngữ cảnh cho trợ lý AI nổi: màn hình đang mở và ghi chú người dùng đang xem
   const copilotContext: CopilotContext = (() => {
+    // Màn Hôm nay của điện thoại được trợ lý coi như màn danh sách
+    const cs: CopilotScreen = screen === 'today' ? 'list' : screen;
     const openDetail = detailNote ? notes.find((n) => n.id === detailNote.id) ?? null : null;
-    if (openDetail) return { screen, screenLabel: screen, focusNote: openDetail, focusLabel: 'Đang xem chi tiết' };
-    if (screen === 'form' && editingNote) return { screen, screenLabel: screen, focusNote: editingNote, focusLabel: 'Đang sửa' };
+    if (openDetail) return { screen: cs, screenLabel: cs, focusNote: openDetail, focusLabel: 'Đang xem chi tiết' };
+    if (screen === 'form' && editingNote) return { screen: cs, screenLabel: cs, focusNote: editingNote, focusLabel: 'Đang sửa' };
     if (screen === 'study') {
       let studyId: string | null = null;
       try {
@@ -479,9 +495,9 @@ export default function App() {
         studyId = null;
       }
       const studyNote = studyId ? notes.find((n) => n.id === studyId && !n.luuTru) ?? null : null;
-      if (studyNote) return { screen, screenLabel: screen, focusNote: studyNote, focusLabel: 'Đang học' };
+      if (studyNote) return { screen: cs, screenLabel: cs, focusNote: studyNote, focusLabel: 'Đang học' };
     }
-    return { screen, screenLabel: screen, focusNote: null, focusLabel: '' };
+    return { screen: cs, screenLabel: cs, focusNote: null, focusLabel: '' };
   })();
 
   // AI gắn tag hàng loạt: gọi lần lượt từng ghi chú chưa có tag, dừng được giữa chừng
@@ -554,6 +570,7 @@ export default function App() {
     setActiveCategory('all');
     setActiveTag(null);
     setActiveProgress(null);
+    setActivePriority(null);
     setActiveDay(null);
     clearAiSearch();
   };
@@ -564,8 +581,8 @@ export default function App() {
 
       <div className="flex-1 flex flex-col min-[900px]:flex-row">
         <Sidebar
-          activeCategory={screen === 'categories' || screen === 'dashboard' || screen === 'planner' || screen === 'study' || screen === 'sync' ? null : activeCategory}
-          activeSubject={screen === 'categories' || screen === 'dashboard' || screen === 'planner' || screen === 'study' || screen === 'sync' ? null : activeSubject}
+          activeCategory={screen === 'today' || screen === 'categories' || screen === 'dashboard' || screen === 'planner' || screen === 'study' || screen === 'sync' ? null : activeCategory}
+          activeSubject={screen === 'today' || screen === 'categories' || screen === 'dashboard' || screen === 'planner' || screen === 'study' || screen === 'sync' ? null : activeSubject}
           subjectCounts={subjectCounts}
           activeNoteCount={allActiveNotes.length}
           lastUpdated={lastUpdated}
@@ -585,8 +602,63 @@ export default function App() {
           onCloseMobile={() => setMenuOpen(false)}
         />
 
-        <main className="flex-1 p-4 min-[900px]:p-8 min-w-0 max-[899px]:pb-[calc(96px+env(safe-area-inset-bottom))]">
-          {screen === 'list' ? (
+        <main
+          className="flex-1 p-4 min-[900px]:p-8 min-w-0 max-[899px]:pb-[calc(96px+env(safe-area-inset-bottom))]"
+          style={isPhone && (screen === 'today' || screen === 'list' || screen === 'planner') ? { background: 'var(--m-bg)' } : undefined}
+        >
+          {isPhone && screen === 'today' ? (
+            <MobileHome
+              notes={notes}
+              onOpenDetail={(note) => setDetailNote(note)}
+              onChangeProgress={(note, progress) => handleUpdateNote(note.id, { tienDo: progress })}
+              onShowList={(progress) => {
+                handleResetFilters();
+                setActiveProgress(progress);
+                setScreen('list');
+                window.scrollTo(0, 0);
+              }}
+              onAdd={handleOpenCreateForm}
+            />
+          ) : isPhone && screen === 'list' ? (
+            <MobileNoteList
+              notes={filteredAndSortedNotes}
+              totalActive={allActiveNotes.length}
+              searchQuery={searchQuery}
+              onSearchChange={(value) => {
+                setSearchQuery(value);
+                if (aiResultIds || aiSearch.answer || aiSearch.error) clearAiSearch();
+              }}
+              activeCategory={activeCategory}
+              onSelectCategory={handleSelectCategory}
+              activeSubject={activeSubject}
+              onSelectSubject={(code) => {
+                setActiveSubject(code);
+                setActiveCategory(code ? null : 'all');
+              }}
+              activeProgress={activeProgress}
+              onSelectProgress={setActiveProgress}
+              activePriority={activePriority}
+              onSelectPriority={setActivePriority}
+              activeTag={activeTag}
+              onSelectTag={setActiveTag}
+              activeDay={activeDay}
+              onSelectDay={setActiveDay}
+              tagStats={tagStats}
+              sortOrder={sortOrder}
+              onSortChange={setSortOrder}
+              onOpenDetail={(note) => setDetailNote(note)}
+              onChangeProgress={(note, progress) => handleUpdateNote(note.id, { tienDo: progress })}
+              onVoiceSave={handleCreateFromChat}
+              onReset={handleResetFilters}
+            />
+          ) : isPhone && screen === 'planner' ? (
+            <MobilePlanner
+              notes={notes}
+              onOpenDetail={(note) => setDetailNote(note)}
+              onAddOnDate={handleAddOnDate}
+              onChangeProgress={(note, progress) => handleUpdateNote(note.id, { tienDo: progress })}
+            />
+          ) : screen === 'list' || screen === 'today' ? (
             <NoteList
               notes={filteredAndSortedNotes}
               allActiveNotes={allActiveNotes}
@@ -614,6 +686,8 @@ export default function App() {
               onClearAi={clearAiSearch}
               activeProgress={activeProgress}
               onSelectProgress={setActiveProgress}
+              activePriority={activePriority}
+              onSelectPriority={setActivePriority}
               activeDay={activeDay}
               onSelectDay={setActiveDay}
               allNotes={notes}

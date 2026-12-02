@@ -40,6 +40,9 @@ interface NoteCardProps {
   onEdit?: (note: Note) => void;
   onDelete?: (note: Note) => void;
   onViewDetail?: (note: Note) => void;
+  /** Bấm nhãn ưu tiên hoặc tag trên thẻ để lọc danh sách theo nhãn đó */
+  onSelectPriority?: (priority: Priority) => void;
+  onSelectTag?: (tag: string) => void;
 }
 
 export const NoteCard: React.FC<NoteCardProps> = ({
@@ -60,6 +63,8 @@ export const NoteCard: React.FC<NoteCardProps> = ({
   onEdit,
   onDelete,
   onViewDetail,
+  onSelectPriority,
+  onSelectTag,
 }) => {
   const subjectMeta = monHoc ? subjectOf(monHoc) : null;
   const accentColor = subjectMeta?.accentColor ?? '#CBD5E1';
@@ -138,21 +143,38 @@ export const NoteCard: React.FC<NoteCardProps> = ({
         {/* Độ ưu tiên và tag */}
         {(uuTien || tags.length > 0 || tasks.length > 0 || due) && (
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            {uuTien && (
-              <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${PRIORITY_STYLE[uuTien]}`}
-              >
-                Ưu tiên: {PRIORITY_LABEL[uuTien]}
-              </span>
+            {uuTien &&
+              (onSelectPriority ? (
+                <button
+                  type="button"
+                  onClick={() => onSelectPriority(uuTien)}
+                  title={`Xem các ghi chú ưu tiên ${PRIORITY_LABEL[uuTien]}`}
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer hover:ring-1 hover:ring-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6FE0] ${PRIORITY_STYLE[uuTien]}`}
+                >
+                  Ưu tiên: {PRIORITY_LABEL[uuTien]}
+                </button>
+              ) : (
+                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${PRIORITY_STYLE[uuTien]}`}>
+                  Ưu tiên: {PRIORITY_LABEL[uuTien]}
+                </span>
+              ))}
+            {tags.slice(0, 3).map((tag) =>
+              onSelectTag ? (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => onSelectTag(tag)}
+                  title={`Xem các ghi chú gắn tag #${tag}`}
+                  className="px-2 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B6FE0]"
+                >
+                  #{tag}
+                </button>
+              ) : (
+                <span key={tag} className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-medium">
+                  #{tag}
+                </span>
+              )
             )}
-            {tags.slice(0, 3).map((tag) => (
-              <span
-                key={tag}
-                className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-medium"
-              >
-                #{tag}
-              </span>
-            ))}
             {due && (
               <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${DUE_STYLE[due.tone]}`}>
                 {due.text}

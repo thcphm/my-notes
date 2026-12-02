@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { execFileSync, spawn } from 'child_process';
 import crypto from 'crypto';
 import express from 'express';
 import fs from 'fs';
@@ -18,6 +19,13 @@ import {
   pruneTombstones,
   stampChanges,
 } from './src/core/sync-core.ts';
+import {
+  type ReminderSettings,
+  cleanReminderSettings,
+  planReminders,
+  remainingText,
+  remindersDue,
+} from './src/core/reminder-core.ts';
 
 /**
  * Máy chủ Express cung cấp API gọi Gemini (gợi ý tiêu đề và tóm tắt ghi chú)
@@ -224,6 +232,93 @@ async function startServer() {
       return res.status(500).json({ error: 'Không lưu được ghi chú vào máy.' });
     }
   });
+
+  /* ---------------- Nhắc hạn nộp chạy ngầm (thông báo Windows) ---------------- */
+  // Cài đặt (nhắc trước 1 tuần, 1 ngày, 1 giờ) và các lời nhắc đã hiện lưu ở du-lieu/nhac-han.json.
+  // Máy chủ chạy trong cửa sổ thu nhỏ nên vẫn nhắc khi đã đóng cửa sổ MY NOTES; chỉ có trên Windows.
+  const REMINDER_FILE = path.join(DATA_DIR, 'nhac-han.json');
+  const TOAST_ON = process.platform === 'win32' && process.env.MYNOTES_NO_TOAST !== '1';
+  const TOAST_APP_ID = 'ThcPhm.MyNotes';
+  type ReminderFile = ReminderSettings & { sent: Record<string, number> };
+  const readReminderFile = (): ReminderFile => {
+    try {
+      const raw = JSON.parse(fs.readFileSync(REMINDER_FILE, 'utf8'));
+      const sent = raw?.sent && typeof raw.sent === 'object' ? raw.sent : {};
+      return { ...cleanReminderSettings(raw), sent };
+    } catch {
+      return { ...cleanReminderSettings(null), sent: {} };
+    }
+  };
+
+  app.get('/api/reminders', (_req, res) => {
+    const { offsets } = readReminderFile();
+    res.json({ offsets, background: TOAST_ON ? 'windows' : 'none' });
+  });
+  app.put('/api/reminders', (req, res) => {
+    const next = cleanReminderSettings(req.body);
+    const current = readReminderFile();
+    writeJson(REMINDER_FILE, { offsets: next.offsets, sent: current.sent });
+    res.json({ offsets: next.offsets, background: TOAST_ON ? 'windows' : 'none' });
+  });
+
+  const xmlEscape = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  const showToast = (title: string, body: string) => {
+    const xml =
+      `<toast activationType="protocol" launch="http://localhost:${PORT}/" scenario="reminder">` +
+      `<visual><binding template="ToastGeneric"><text>${xmlEscape(title)}</text><text>${xmlEscape(body)}</text></binding></visual>` +
+      `<actions><action content="Mở MY NOTES" activationType="protocol" arguments="http://localhost:${PORT}/"/>` +
+      `<action content="Đóng" activationType="system" arguments="dismiss"/></actions>` +
+      `<audio src="ms-winsoundevent:Notification.Reminder"/></toast>`;
+    const script = [
+      '[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null',
+      '[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom, ContentType = WindowsRuntime] | Out-Null',
+      '$x = New-Object Windows.Data.Xml.Dom.XmlDocument',
+      `$x.LoadXml('${xml.replace(/'/g, "''")}')`,
+      `[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('${TOAST_APP_ID}').Show([Windows.UI.Notifications.ToastNotification]::new($x))`,
+    ].join('\n');
+    const child = spawn(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
+      { windowsHide: true, stdio: 'ignore' }
+    );
+    child.on('error', (error) => console.error('Không hiện được thông báo nhắc hạn:', error.message));
+  };
+
+  const checkReminders = () => {
+    try {
+      const state = readReminderFile();
+      const now = Date.now();
+      const { show, markSent } = remindersDue(planReminders(readNotes(), state), now, state.sent);
+      if (markSent.length === 0) return;
+      // Máy tắt lâu mở lại có nhiều hạn cùng lúc: hiện tối đa 3 thông báo, phần còn lại gộp làm một
+      show.slice(0, 3).forEach((r) => showToast(r.title, remainingText(r.due, now)));
+      if (show.length > 3) showToast(`Còn ${show.length - 3} hạn nộp khác sắp tới`, 'Mở MY NOTES, trang Lịch và kế hoạch để xem.');
+      const sent: Record<string, number> = {};
+      // Giữ dấu đã hiện 30 ngày, đủ để không báo lại một hạn đã qua
+      for (const [k, t] of Object.entries(state.sent)) if (now - t < 30 * 86400000) sent[k] = t;
+      for (const k of markSent) sent[k] = now;
+      writeJson(REMINDER_FILE, { offsets: state.offsets, sent });
+    } catch (error) {
+      console.error('Lỗi kiểm tra nhắc hạn:', error);
+    }
+  };
+
+  if (TOAST_ON) {
+    // Đăng ký tên và biểu tượng "MY NOTES" cho thông báo Windows (chỉ trong tài khoản người dùng hiện tại)
+    const key = `HKCU\\Software\\Classes\\AppUserModelId\\${TOAST_APP_ID}`;
+    const icon = path.join(process.cwd(), 'public', 'pwa-192x192.png');
+    try {
+      execFileSync('reg', ['add', key, '/v', 'DisplayName', '/t', 'REG_SZ', '/d', 'MY NOTES', '/f'], { stdio: 'ignore', windowsHide: true });
+      if (fs.existsSync(icon)) {
+        execFileSync('reg', ['add', key, '/v', 'IconUri', '/t', 'REG_SZ', '/d', icon, '/f'], { stdio: 'ignore', windowsHide: true });
+      }
+    } catch {
+      // Không đăng ký được thì thông báo vẫn hiện, chỉ thiếu tên và biểu tượng
+    }
+    setTimeout(checkReminders, 10000);
+    setInterval(checkReminders, 60000);
+  }
 
   /* ---------------- Đồng bộ Wi-Fi với điện thoại ---------------- */
   // Mã ghép đôi lưu ở du-lieu/.ma-dong-bo; điện thoại gửi kèm trong header x-sync-token.

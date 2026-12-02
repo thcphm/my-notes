@@ -24,6 +24,24 @@ allprojects {
     }
 }
 
+// Thư viện thông báo (@capacitor/local-notifications) đòi bộ JDK 21 để dịch. Máy chỉ có JDK đi kèm
+// Android Studio, nên cho các thư viện dịch bằng chính JDK đó; mã sinh ra vẫn theo chuẩn Java 21.
+subprojects {
+    afterEvaluate { p ->
+        def current = JavaLanguageVersion.of(JavaVersion.current().majorVersion)
+        def javaExt = p.extensions.findByName('java')
+        if (javaExt != null) javaExt.toolchain.languageVersion.set(current)
+        p.tasks.withType(JavaCompile).configureEach {
+            javaCompiler = p.javaToolchains.compilerFor { languageVersion = current }
+        }
+        p.tasks.matching { it.class.name.contains('KotlinCompile') }.configureEach { t ->
+            t.kotlinJavaToolchain.toolchain.use(p.javaToolchains.launcherFor { languageVersion = current })
+            def target = t.compilerOptions.jvmTarget
+            target.set(target.get().getClass().fromTarget('21'))
+        }
+    }
+}
+
 task clean(type: Delete) {
     delete rootProject.buildDir
 }
