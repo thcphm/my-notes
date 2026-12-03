@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { CategoryFilter, SUBJECT_LIST, SubjectCode } from '../types/note';
 import { isNativeApp } from '../platform/native';
+import { PROFILE_EVENT, UserProfile, loadProfile, openProfileEditor } from '../utils/profile';
 
 /**
  * Thành phần Sidebar: Cột bên trái hiển thị 3 nhóm điều hướng và thông tin:
@@ -63,6 +64,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   mobileOpen = false,
   onCloseMobile,
 }) => {
+  const [profile, setProfile] = React.useState<UserProfile>(() => loadProfile());
+  React.useEffect(() => {
+    const onChange = (e: Event) => setProfile((e as CustomEvent<UserProfile>).detail);
+    window.addEventListener(PROFILE_EVENT, onChange);
+    return () => window.removeEventListener(PROFILE_EVENT, onChange);
+  }, []);
+  const profileLabel = [profile.ten, profile.maSo].filter(Boolean).join(' - ');
+
   const categories: {
     id: CategoryFilter;
     label: string;
@@ -271,6 +280,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <h2 className="hidden min-[900px]:block mb-1.5 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
           THÔNG TIN
         </h2>
+        <button
+          type="button"
+          onClick={openProfileEditor}
+          title="Đổi tên và mã số"
+          className="min-[480px]:hidden text-left text-[13px] font-medium text-[#2D5BD0] hover:underline cursor-pointer"
+        >
+          {profileLabel || 'Nhập tên của bạn'}
+        </button>
         <p className="text-[13px] font-medium text-slate-700 tabular-nums">
           Cập nhật: {lastUpdated}
         </p>

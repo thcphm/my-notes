@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { ThemeMode, applyTheme, loadTheme } from '../utils/storage';
 import { PWAInstallButton } from './PWAInstallButton';
+import { ProfileButton } from './ProfileButton';
 
 /**
  * Thành phần TopBar: Thanh điều hướng trên cùng màu xanh navy đậm (#16233D),
@@ -152,15 +153,7 @@ export const TopBar: React.FC<TopBarProps> = ({ logoUrl, onLogoChange, onOpenMen
           </span>
         </button>
         <PWAInstallButton />
-        <span className="hidden sm:inline-block text-[12.5px] font-medium text-slate-200 tracking-wide whitespace-nowrap">
-          PHAM TRI THUC - PI05946
-        </span>
-        <div
-          aria-label="Sinh viên"
-          className="hidden min-[480px]:flex w-9 h-9 rounded-full bg-[#2B3B58] border border-white/15 items-center justify-center text-[12px] font-bold text-white shrink-0"
-        >
-          SV
-        </div>
+        <ProfileButton />
       </div>
     </header>
   );
